@@ -1,0 +1,46 @@
+name: Build WZ Cheaters
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Achar pasta do projeto
+        id: proj
+        run: |
+          if [ -f Makefile ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          else
+            echo "dir=ff-cheat-ipa" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Instalar Theos
+        run: |
+          brew install ldid dpkg make
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Baixar SDKs
+        run: |
+          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
+          cp -R /tmp/sdks/*.sdk "$HOME/theos/sdks/"
+
+      - name: Compilar pacote
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: make package FINALPACKAGE=1
+
+      - name: Enviar pacote
+        uses: actions/upload-artifact@v4
+        with:
+          name: WZ-Cheaters-package
+          path: |
+            ${{ steps.proj.outputs.dir }}/packages/*.deb
+            ${{ steps.proj.outputs.dir }}/.theos/obj/FFCheat.dylib
+          if-no-files-found: warn
