@@ -14,11 +14,16 @@ jobs:
       - name: Achar pasta do projeto
         id: proj
         run: |
-          if [ -f Makefile ]; then
-            echo "dir=." >> "$GITHUB_OUTPUT"
-          else
-            echo "dir=ff-cheat-ipa" >> "$GITHUB_OUTPUT"
+          echo "Arquivos no repositorio:"
+          find . -not -path './.git/*' -type f | head -50
+          MK=$(find . -name Makefile -not -path './.git/*' -not -path './.theos/*' | xargs grep -l "TWEAK_NAME" 2>/dev/null | head -1)
+          if [ -z "$MK" ]; then
+            echo "::error::Makefile do tweak nao encontrado no repositorio. Suba a pasta ff-cheat-ipa completa (Makefile, Tweak/, control, layout/)."
+            exit 1
           fi
+          DIR=$(dirname "$MK")
+          echo "Projeto em: $DIR"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
       - name: Instalar Theos
         run: |
