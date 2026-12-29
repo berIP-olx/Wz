@@ -2,40 +2,34 @@ name: Build WZ Cheaters
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main, master]
+
+concurrency:
+  group: build-wz
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
       - name: Achar pasta do projeto
         id: proj
         run: |
-          echo "Arquivos no repositorio:"
-          find . -not -path './.git/*' -type f | head -50
-          MK=$(find . -name Makefile -not -path './.git/*' -not -path './.theos/*' | xargs grep -l "TWEAK_NAME" 2>/dev/null | head -1)
+          MK=$(find . -name Makefile -not -path './.git/*' | xargs grep -l "TWEAK_NAME" 2>/dev/null | head -1)
           if [ -z "$MK" ]; then
-            echo "::error::Makefile do tweak nao encontrado no repositorio. Suba a pasta ff-cheat-ipa completa (Makefile, Tweak/, control, layout/)."
+            echo "::error::Makefile do tweak nao encontrado. Suba a pasta ff-cheat-ipa completa."
+            find . -not -path './.git/*' -type f | head -50
             exit 1
           fi
-          DIR=$(dirname "$MK")
-          echo "Projeto em: $DIR"
-          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          echo "dir=$(dirname "$MK")" >> "$GITHUB_OUTPUT"
 
       - name: Instalar Theos
         run: |
-          brew install ldid dpkg make
-          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install ldid dpkg
+          git clone --recursive --depth 1 --shallow-submodules https://github.com/theos/theos.git "$HOME/theos"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-
-      - name: Baixar SDKs
-        run: |
-          git clone --depth 1 https://github.com/theos/sdks.git /tmp/sdks
-          cp -R /tmp/sdks/*.sdk "$HOME/theos/sdks/"
 
       - name: Compilar pacote
         working-directory: ${{ steps.proj.outputs.dir }}
